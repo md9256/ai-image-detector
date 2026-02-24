@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "AI Detector",
+    "slug": "ai-detector",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.aidetector.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app needs camera access to take photos for AI detection analysis.",
+        "NSPhotoLibraryUsageDescription": "This app needs photo library access to select images for AI detection analysis."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.aidetector.app",
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-asset",
+        {
+          "assets": ["./assets/ai_detector.onnx"]
+        }
+      ],
+      "onnxruntime-react-native",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "This app needs photo library access to select images for AI detection analysis.",
+          "cameraPermission": "This app needs camera access to take photos for AI detection analysis."
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:onnxruntime.ai)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:simplico.net)",
+      "Bash(cd \"/c/Users/jerry/Documents/actual work\" && npx create-expo-app@latest ai_app_temp --template blank-typescript 2>&1)",
+      "Bash(cd \"/c/Users/jerry/Documents/actual work/ai_app\" && npx expo install expo-image-picker expo-image-manipulator expo-asset expo-dev-client onnxruntime-react-native 2>&1)",
+      "Bash(cd \"/c/Users/jerry/Documents/actual work/ai_app\" && npm install jpeg-js buffer 2>&1)",
+      "Bash(cd \"/c/Users/jerry/Documents/actual work/ai_app\" && npx tsc --noEmit 2>&1)"
+    ]
+  }
+}
