@@ -1,12 +1,13 @@
 import { InferenceSession, Tensor } from "onnxruntime-react-native";
 import { Asset } from "expo-asset";
+import * as FileSystem from "expo-file-system/legacy";
 import { preprocessImage } from "./imageProcessing";
 
 let session: InferenceSession | null = null;
 
 export interface DetectionResult {
   label: "AI Generated" | "Real";
-  confidence: number; // 0-100 percentage
+  confidence: number;
 }
 
 /**
@@ -22,11 +23,30 @@ export async function loadModel(): Promise<void> {
     throw new Error("Failed to download model asset");
   }
 
-  session = await InferenceSession.create(asset.localUri);
+  // Bump this version when the model file changes to force a re-copy
+  const MODEL_VERSION = "v4";
+  const modelDir = FileSystem.documentDirectory + "models/";
+  const modelPath = modelDir + `ai_detector_${MODEL_VERSION}.onnx`;
+
+  const dirInfo = await FileSystem.getInfoAsync(modelDir);
+  if (!dirInfo.exists) {
+    await FileSystem.makeDirectoryAsync(modelDir, { intermediates: true });
+  }
+
+  const fileInfo = await FileSystem.getInfoAsync(modelPath);
+  if (!fileInfo.exists) {
+    await FileSystem.copyAsync({
+      from: asset.localUri,
+      to: modelPath,
+    });
+  }
+
+  session = await InferenceSession.create(modelPath);
 }
 
 /**
- * Run inference on an image URI and return the detection result.
+ * Run inference with test-time augmentation:
+ * 3 variants (center crop, flipped, full resize) averaged for robust results.
  */
 export async function classifyImage(
   imageUri: string
@@ -35,61 +55,62 @@ export async function classifyImage(
     throw new Error("Model not loaded. Call loadModel() first.");
   }
 
-  const tensorData = await preprocessImage(imageUri);
-
-  const inputTensor = new Tensor("float32", tensorData, [1, 3, 224, 224]);
-
-  // Get the model's input name
+  const tensors = await preprocessImage(imageUri);
   const inputName = session.inputNames[0];
-  const feeds: Record<string, Tensor> = { [inputName]: inputTensor };
-
-  const results = await session.run(feeds);
   const outputName = session.outputNames[0];
-  const output = results[outputName];
 
-  return interpretOutput(output);
-}
+  console.log(`[AI Detector] Model inputs: ${session.inputNames}`);
+  console.log(`[AI Detector] Model outputs: ${session.outputNames}`);
 
-/**
- * Interpret the model output tensor into a human-readable result.
- * Handles both single-output (sigmoid) and two-output (softmax) models.
- */
-function interpretOutput(output: Tensor): DetectionResult {
-  const data = output.data as Float32Array;
+  let totalAiProb = 0;
+  let totalRealProb = 0;
 
-  if (data.length === 1) {
-    // Single output: sigmoid-style (0 = real, 1 = AI generated)
-    const score = data[0];
-    if (score > 0.5) {
-      return {
-        label: "AI Generated",
-        confidence: Math.round(score * 10000) / 100,
-      };
-    } else {
-      return {
-        label: "Real",
-        confidence: Math.round((1 - score) * 10000) / 100,
-      };
-    }
+  for (let i = 0; i < tensors.length; i++) {
+    const tensorData = tensors[i];
+
+    // Log a sample of tensor values to verify preprocessing
+    console.log(
+      `[AI Detector] Tensor ${i} sample values: ${tensorData[0].toFixed(4)}, ${tensorData[1].toFixed(4)}, ${tensorData[2].toFixed(4)}`
+    );
+
+    const inputTensor = new Tensor("float32", tensorData, [1, 3, 224, 224]);
+    const feeds: Record<string, Tensor> = { [inputName]: inputTensor };
+
+    const results = await session.run(feeds);
+    const data = results[outputName].data as Float32Array;
+
+    // Log raw model output logits
+    console.log(
+      `[AI Detector] Raw logits ${i}: [${Array.from(data).map((v) => v.toFixed(4)).join(", ")}]`
+    );
+
+    // Softmax: [0] = Deepfake, [1] = Real
+    const maxVal = Math.max(data[0], data[1]);
+    const exp0 = Math.exp(data[0] - maxVal);
+    const exp1 = Math.exp(data[1] - maxVal);
+    const sum = exp0 + exp1;
+
+    totalAiProb += exp0 / sum;
+    totalRealProb += exp1 / sum;
   }
 
-  // Two outputs: [real_score, ai_score] — apply softmax
-  const maxVal = Math.max(data[0], data[1]);
-  const exp0 = Math.exp(data[0] - maxVal);
-  const exp1 = Math.exp(data[1] - maxVal);
-  const sum = exp0 + exp1;
-  const realProb = exp0 / sum;
-  const aiProb = exp1 / sum;
+  const count = tensors.length;
+  const avgAiProb = totalAiProb / count;
+  const avgRealProb = totalRealProb / count;
 
-  if (aiProb > realProb) {
+  console.log(
+    `[AI Detector] Final: AI=${(avgAiProb * 100).toFixed(2)}%, Real=${(avgRealProb * 100).toFixed(2)}%`
+  );
+
+  if (avgAiProb > avgRealProb) {
     return {
       label: "AI Generated",
-      confidence: Math.round(aiProb * 10000) / 100,
+      confidence: Math.round(avgAiProb * 10000) / 100,
     };
   } else {
     return {
       label: "Real",
-      confidence: Math.round(realProb * 10000) / 100,
+      confidence: Math.round(avgRealProb * 10000) / 100,
     };
   }
 }

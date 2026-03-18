@@ -14,10 +14,11 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.aidetector.app",
+      "bundleIdentifier": "lmfaowtfamimaking",
       "infoPlist": {
         "NSCameraUsageDescription": "This app needs camera access to take photos for AI detection analysis.",
-        "NSPhotoLibraryUsageDescription": "This app needs photo library access to select images for AI detection analysis."
+        "NSPhotoLibraryUsageDescription": "This app needs photo library access to select images for AI detection analysis.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -28,15 +29,18 @@
       "edgeToEdgeEnabled": true,
       "package": "com.aidetector.app",
       "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE"
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
       [
         "expo-asset",
         {
-          "assets": ["./assets/ai_detector.onnx"]
+          "assets": [
+            "./assets/ai_detector.onnx"
+          ]
         }
       ],
       "onnxruntime-react-native",
@@ -47,6 +51,12 @@
           "cameraPermission": "This app needs camera access to take photos for AI detection analysis."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "1477822d-36e8-4d60-b6c8-aa9115fc1986"
+      }
+    },
+    "owner": "md9211"
   }
 }
